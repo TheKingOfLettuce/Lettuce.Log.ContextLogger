@@ -2,6 +2,7 @@
 
 A logger that use caller service attributes to log context aware information like class name, method name, or line number.
 
+[![Build](https://github.com/TheKingOfLettuce/Lettuce.Log.ContextLogger/actions/workflows/build.yml/badge.svg)](https://github.com/TheKingOfLettuce/Lettuce.Log.ContextLogger/actions/workflows/build.yml)
 
 ## Quick Start
 
