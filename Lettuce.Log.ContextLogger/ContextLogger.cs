@@ -5,10 +5,14 @@ using Lettuce.Log.Core;
 
 namespace Lettuce.Log.ContextLogger {
     /// <summary>
-    /// A logger that allows to log context information (class name, method name, line number) to a wrapped <see cref="Logger"/>
+    /// A logger that allows to log context information (context name, method name, line number) to a wrapped <see cref="Logger"/>
     /// </summary>
-    /// <typeparam name="T">the class or type information to use for context info</typeparam>
-    public class ContextLogger<T> {
+    public class ContextLogger {
+        /// <summary>
+        /// Default log template to use to include context info in the log outputs
+        /// </summary>
+        public const string DEFAULT_TEMPLATE = "{Level} ({Class}/{Method}:{Line}) {Message}";
+
         private readonly Logger _wrappedLogger;
         private readonly ClassNameFormatter _className;
 
@@ -16,13 +20,21 @@ namespace Lettuce.Log.ContextLogger {
         /// Creates the context logger with the given <see cref="Logger"/> instance to wrap
         /// </summary>
         /// <param name="log">the <see cref="Logger"/> instance to wrap</param>
-        public ContextLogger(Logger log) {
+        /// <param name="contextType">the context type to use for the name</param>
+        public ContextLogger(Logger log, Type contextType) : this(log, contextType.Name) {}
+
+        /// <summary>
+        /// Creates the context logger with the given <see cref="Logger"/> instance to wrap
+        /// </summary>
+        /// <param name="log">the <see cref="Logger"/> instance to wrap</param>
+        /// <param name="contextName">the name to give this context logger</param>
+        public ContextLogger(Logger log, string contextName) {
             if (log == null) {
                 throw new ArgumentNullException(nameof(log));
             }
 
             _wrappedLogger = log;
-            _className = new ClassNameFormatter(typeof(T).Name);
+            _className = new ClassNameFormatter(contextName);
         }
 
         /// <summary>
@@ -123,8 +135,20 @@ namespace Lettuce.Log.ContextLogger {
         /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global
         /// </summary>
         /// <returns>the <see cref="ContextLogger"/> that wraps the global logger</returns>
-        public static ContextLogger<T> CreateFromGlobal() {
-            return new ContextLogger<T>(Core.Log.Logger);
-        }
+        public static ContextLogger CreateFromGlobal<T>() => CreateFromGlobal(typeof(T));
+
+        /// <summary>
+        /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global
+        /// </summary>
+        /// <param name="contextType">the type to use for the context logger</param>
+        /// <returns>the <see cref="ContextLogger"/> that wraps the global logger</returns>
+        public static ContextLogger CreateFromGlobal(Type contextType) => new ContextLogger(Core.Log.Logger, contextType);
+
+        /// <summary>
+        /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global
+        /// </summary>
+        /// <param name="contextName">the name to use for the context logger</param>
+        /// <returns>the <see cref="ContextLogger"/> that wraps the global logger</returns>
+        public static ContextLogger CreateFromGlobal(string contextName) => new ContextLogger(Core.Log.Logger, contextName);
     }
 }

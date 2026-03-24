@@ -8,10 +8,10 @@ A logger that use caller service attributes to log context aware information lik
 
 ```csharp
 public class MyClass {
-    private readonly ContextLogger<MyClass> _log;
+    private readonly ContextLogger _log;
 
     public MyClass() {
-        _log = ContextLogger<MyClass>.CreateFromGlobal();
+        _log = ContextLogger.CreateFromGlobal<MyClass>();
         MyMethod1();
         MyMethod2();
     }
@@ -25,13 +25,13 @@ public class MyClass {
     }
 }
 
-Log.ReassignLogger(new Logger(ContextLoggerExtension.DEFAULT_TEMPLATE));
+Log.ReassignLogger(new Logger(ContextLogger.DEFAULT_TEMPLATE));
 _ = new MyClass();
 ```
 The code above would create the output:
 ```
 INFORMATION (MyClass/MyMethod1:11) Something happened here
-INFORMATION (MyClass/MyMethod1:15) Something also happened here
+INFORMATION (MyClass/MyMethod2:15) Something also happened here
 ```
 
 ## See Also
