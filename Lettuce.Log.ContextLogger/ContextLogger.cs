@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.CompilerServices;
-using Lettuce.Log.ContextLogger.Formatters;
+using Lettuce.Log.Context.Formatters;
 using Lettuce.Log.Core;
 
-namespace Lettuce.Log.ContextLogger {
+namespace Lettuce.Log.Context {
     /// <summary>
     /// A logger that allows to log context information (context name, method name, line number) to a wrapped <see cref="Logger"/>
     /// </summary>
@@ -13,28 +13,51 @@ namespace Lettuce.Log.ContextLogger {
         /// </summary>
         public const string DEFAULT_TEMPLATE = "{Level} ({Class}/{Method}:{Line}) {Message}";
 
-        private readonly Logger _wrappedLogger;
+        /// <summary>
+        /// The explicitly wrapped logger, or null when this context logger follows the <see cref="Core.Log.Logger"/> global
+        /// </summary>
+        private readonly Logger? _explicitLogger;
         private readonly ClassNameFormatter _className;
+
+        /// <summary>
+        /// The logger to write to, resolving the <see cref="Core.Log.Logger"/> global at call time when no explicit logger was given
+        /// </summary>
+        private Logger WrappedLogger => _explicitLogger ?? Core.Log.Logger;
 
         /// <summary>
         /// Creates the context logger with the given <see cref="Logger"/> instance to wrap
         /// </summary>
         /// <param name="log">the <see cref="Logger"/> instance to wrap</param>
         /// <param name="contextType">the context type to use for the name</param>
-        public ContextLogger(Logger log, Type contextType) : this(log, contextType.Name) {}
+        /// <remarks>
+        /// The context logger stays bound to this exact <see cref="Logger"/> instance. Passing <see cref="Core.Log.Logger"/> here does
+        /// <b>not</b> follow the global: <see cref="Core.Log.ReassignLogger(Logger, bool)"/> disposes the old logger by default, after which this context
+        /// logger throws <see cref="ObjectDisposedException"/>. To follow the global, use <see cref="ContextLogger.CreateFromGlobal(Type)"/>
+        /// (or <see cref="ContextLog{T}"/>) instead.
+        /// </remarks>
+        public ContextLogger(Logger log, Type contextType) : this(log, ContextName.FromType(contextType ?? throw new ArgumentNullException(nameof(contextType)))) {}
 
         /// <summary>
         /// Creates the context logger with the given <see cref="Logger"/> instance to wrap
         /// </summary>
         /// <param name="log">the <see cref="Logger"/> instance to wrap</param>
         /// <param name="contextName">the name to give this context logger</param>
-        public ContextLogger(Logger log, string contextName) {
-            if (log == null) {
-                throw new ArgumentNullException(nameof(log));
-            }
+        /// <remarks>
+        /// The context logger stays bound to this exact <see cref="Logger"/> instance. Passing <see cref="Core.Log.Logger"/> here does
+        /// <b>not</b> follow the global: <see cref="Core.Log.ReassignLogger(Logger, bool)"/> disposes the old logger by default, after which this context
+        /// logger throws <see cref="ObjectDisposedException"/>. To follow the global, use <see cref="ContextLogger.CreateFromGlobal(Type)"/>
+        /// (or <see cref="ContextLog{T}"/>) instead.
+        /// </remarks>
+        public ContextLogger(Logger log, string contextName) : this(contextName) {
+            _explicitLogger = log ?? throw new ArgumentNullException(nameof(log));
+        }
 
-            _wrappedLogger = log;
-            _className = new ClassNameFormatter(contextName);
+        /// <summary>
+        /// Creates a context logger that always writes to the current <see cref="Core.Log.Logger"/> global
+        /// </summary>
+        /// <param name="contextName">the name to give this context logger</param>
+        private ContextLogger(string contextName) {
+            _className = new ClassNameFormatter(contextName ?? throw new ArgumentNullException(nameof(contextName)));
         }
 
         /// <summary>
@@ -113,10 +136,20 @@ namespace Lettuce.Log.ContextLogger {
         /// <param name="lineNum">the calling line number via <see cref="CallerLineNumberAttribute"/></param>
         public void LogMessage(LogEventLevel level, string message, ILogFormatter[]? dynamicFormats = null, 
             [CallerMemberName]string methodName = "", [CallerLineNumber]int lineNum = -1) {
-            if (_wrappedLogger.CurrentLevel > level) {
+            Logger logger = WrappedLogger;
+            if (logger.CurrentLevel > level) {
                 return;
             }
-            
+
+            Write(logger, level, message, dynamicFormats, _className, methodName, lineNum);
+        }
+
+        /// <summary>
+        /// Appends the context formatters to <paramref name="dynamicFormats"/> and writes to <paramref name="logger"/>.
+        /// Callers are expected to have already checked the level.
+        /// </summary>
+        internal static void Write(Logger logger, LogEventLevel level, string message, ILogFormatter[]? dynamicFormats,
+            ClassNameFormatter className, string methodName, int lineNum) {
             MethodNameFormatter method = new MethodNameFormatter(methodName);
             LineNumberFormatter lineNumber = new LineNumberFormatter(lineNum);
             if (dynamicFormats == null) {
@@ -124,31 +157,34 @@ namespace Lettuce.Log.ContextLogger {
             }
 
             Array.Resize(ref dynamicFormats, dynamicFormats.Length+3);
-            dynamicFormats[^1] = _className;
+            dynamicFormats[^1] = className;
             dynamicFormats[^2] = method;
             dynamicFormats[^3] = lineNumber;
 
-            _wrappedLogger.LogMessage(level, message, dynamicFormats);
+            logger.LogMessage(level, message, dynamicFormats);
         }
 
         /// <summary>
-        /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global
+        /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global.
+        /// The global is resolved on every log call, so later calls to <see cref="Core.Log.ReassignLogger(Logger, bool)"/> are respected.
         /// </summary>
         /// <returns>the <see cref="ContextLogger"/> that wraps the global logger</returns>
         public static ContextLogger CreateFromGlobal<T>() => CreateFromGlobal(typeof(T));
 
         /// <summary>
-        /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global
+        /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global.
+        /// The global is resolved on every log call, so later calls to <see cref="Core.Log.ReassignLogger(Logger, bool)"/> are respected.
         /// </summary>
         /// <param name="contextType">the type to use for the context logger</param>
         /// <returns>the <see cref="ContextLogger"/> that wraps the global logger</returns>
-        public static ContextLogger CreateFromGlobal(Type contextType) => new ContextLogger(Core.Log.Logger, contextType);
+        public static ContextLogger CreateFromGlobal(Type contextType) => new ContextLogger(ContextName.FromType(contextType ?? throw new ArgumentNullException(nameof(contextType))));
 
         /// <summary>
-        /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global
+        /// Creates a context logger that wraps the <see cref="Core.Log.Logger"/> global.
+        /// The global is resolved on every log call, so later calls to <see cref="Core.Log.ReassignLogger(Logger, bool)"/> are respected.
         /// </summary>
         /// <param name="contextName">the name to use for the context logger</param>
         /// <returns>the <see cref="ContextLogger"/> that wraps the global logger</returns>
-        public static ContextLogger CreateFromGlobal(string contextName) => new ContextLogger(Core.Log.Logger, contextName);
+        public static ContextLogger CreateFromGlobal(string contextName) => new ContextLogger(contextName);
     }
 }

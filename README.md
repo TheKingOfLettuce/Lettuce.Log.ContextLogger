@@ -34,6 +34,22 @@ INFORMATION (MyClass/MyMethod1:11) Something happened here
 INFORMATION (MyClass/MyMethod2:15) Something also happened here
 ```
 
+## Logging to the global logger
+
+`ContextLogger.CreateFromGlobal(...)` and `ContextLog<T>` look up `Log.Logger` on every call, so they keep working after `Log.ReassignLogger(...)`. It's safe to create them in static fields before the global logger is configured:
+
+```csharp
+static class MyStaticHelper {
+    // static classes can't be type arguments, so use CreateFromGlobal here instead of ContextLog<T>
+    static readonly ContextLogger _log = ContextLogger.CreateFromGlobal(typeof(MyStaticHelper));
+}
+
+ContextLog<MyClass>.Info("no instance needed");
+```
+
+> [!WARNING]
+> Don't wrap the global with `Log.Logger.CreateContextLogger<T>()` or `new ContextLogger(Log.Logger, ...)`. Those stay bound to that exact logger instance, and `Log.ReassignLogger(...)` disposes it by default, so later log calls throw `ObjectDisposedException`. Use `CreateFromGlobal` or `ContextLog<T>` for the global logger.
+
 ## See Also
 - [Caller Service Attributes](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/caller-information)
 - [Lettuce.Log.Core](https://github.com/TheKingOfLettuce/Lettuce.Log.Core)

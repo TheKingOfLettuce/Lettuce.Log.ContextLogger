@@ -1,6 +1,6 @@
 using Lettuce.Log.Core;
 
-namespace Lettuce.Log.ContextLogger.Formatters {
+namespace Lettuce.Log.Context.Formatters {
     internal class ClassNameFormatter : ILogFormatter {
         public const string CLASS_NAME_FORMAT_KEY = "{Class}";
         public string FormatKey => CLASS_NAME_FORMAT_KEY;
