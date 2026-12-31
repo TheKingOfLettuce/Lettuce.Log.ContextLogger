@@ -32,7 +32,7 @@ namespace Lettuce.Log.Context {
         /// <remarks>
         /// The context logger stays bound to this exact <see cref="Logger"/> instance. Passing <see cref="Core.Log.Logger"/> here does
         /// <b>not</b> follow the global: <see cref="Core.Log.ReassignLogger(Logger, bool)"/> disposes the old logger by default, after which this context
-        /// logger throws <see cref="ObjectDisposedException"/>. To follow the global, use <see cref="ContextLogger.CreateFromGlobal(Type)"/>
+        /// logger silently drops every message. To follow the global, use <see cref="ContextLogger.CreateFromGlobal(Type)"/>
         /// (or <see cref="ContextLog{T}"/>) instead.
         /// </remarks>
         public ContextLogger(Logger log, Type contextType) : this(log, ContextName.FromType(contextType ?? throw new ArgumentNullException(nameof(contextType)))) {}
@@ -45,7 +45,7 @@ namespace Lettuce.Log.Context {
         /// <remarks>
         /// The context logger stays bound to this exact <see cref="Logger"/> instance. Passing <see cref="Core.Log.Logger"/> here does
         /// <b>not</b> follow the global: <see cref="Core.Log.ReassignLogger(Logger, bool)"/> disposes the old logger by default, after which this context
-        /// logger throws <see cref="ObjectDisposedException"/>. To follow the global, use <see cref="ContextLogger.CreateFromGlobal(Type)"/>
+        /// logger silently drops every message. To follow the global, use <see cref="ContextLogger.CreateFromGlobal(Type)"/>
         /// (or <see cref="ContextLog{T}"/>) instead.
         /// </remarks>
         public ContextLogger(Logger log, string contextName) : this(contextName) {

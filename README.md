@@ -47,8 +47,18 @@ static class MyStaticHelper {
 ContextLog<MyClass>.Info("no instance needed");
 ```
 
+To make `ContextLog<T>` read like a plain static, alias it at the top of the file:
+
+```csharp
+using Log = Lettuce.Log.Context.ContextLog<MyApp.MyClass>;
+
+Log.Info("no type argument needed");
+```
+
+The type in the alias must be fully qualified. Within that file, `Log` now means the alias, so use `Lettuce.Log.Core.Log` to reach the original.
+
 > [!WARNING]
-> Don't wrap the global with `Log.Logger.CreateContextLogger<T>()` or `new ContextLogger(Log.Logger, ...)`. Those stay bound to that exact logger instance, and `Log.ReassignLogger(...)` disposes it by default, so later log calls throw `ObjectDisposedException`. Use `CreateFromGlobal` or `ContextLog<T>` for the global logger.
+> Don't wrap the global with `Log.Logger.CreateContextLogger<T>()` or `new ContextLogger(Log.Logger, ...)`. Those stay bound to that exact logger instance, and `Log.ReassignLogger(...)` disposes it by default, so later log messages are silently dropped. Use `CreateFromGlobal` or `ContextLog<T>` for the global logger.
 
 ## See Also
 - [Caller Service Attributes](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/caller-information)

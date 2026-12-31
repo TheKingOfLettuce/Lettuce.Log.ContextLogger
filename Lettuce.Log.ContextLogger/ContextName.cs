@@ -11,6 +11,18 @@ namespace Lettuce.Log.Context {
                 throw new ArgumentNullException(nameof(type));
             }
 
+            if (type.IsArray) {
+                // an array's name is its element's name plus brackets (e.g. List`1[]), so name the element separately
+                // ranks are added outermost first to match how C# writes jagged arrays
+                StringBuilder ranks = new StringBuilder();
+                Type element = type;
+                while (element.IsArray) {
+                    ranks.Append('[').Append(',', element.GetArrayRank() - 1).Append(']');
+                    element = element.GetElementType()!;
+                }
+                return FromType(element) + ranks;
+            }
+
             StringBuilder builder = new StringBuilder();
             Append(builder, type, type.IsGenericType ? type.GetGenericArguments() : Type.EmptyTypes);
             return builder.ToString();
